@@ -1,6 +1,6 @@
 # Comparer Obscura et Chromium dans PageQuay
 
-**Statut** — La [première campagne UniversRobot](OBSCURA_RECHERCHE_UNIVERSROBOT.md) couvre la recherche et la lecture de cinq pages. Le même rapport compare cinq accès à la recherche et mesure la mémoire sur cinq paires de navigateurs. La performance des sites dynamiques en direct et les autres parcours restent à qualifier.
+**Statut** — La [première campagne UniversRobot](OBSCURA_RECHERCHE_UNIVERSROBOT.md) couvre la recherche et la lecture de cinq pages. Le même rapport compare cinq accès à la recherche et mesure la mémoire sur cinq paires de navigateurs. Les [essais en direct](OBSCURA_DIRECT_UNIVERSROBOT.md) mesurent les pics mémoire et le contenu récupéré sur cinq pages dynamiques. Les autres parcours restent à qualifier.
 
 La question est de savoir si Obscura peut servir les lectures de pages publiques avec la qualité d’extraction et les contrôles attendus par les clients de PageQuay. La référence est le Chromium fourni par Playwright, avec la configuration de PageQuay au commit `604c1e3`. La version candidate est [Obscura v0.2.9](https://github.com/h4ckf0r0day/obscura/releases/tag/v0.2.9), édition standard avec rendu, sur macOS Apple Silicon.
 

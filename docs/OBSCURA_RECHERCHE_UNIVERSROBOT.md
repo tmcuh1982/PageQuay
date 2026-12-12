@@ -43,6 +43,8 @@ Le changement de chemin Unitree est cohérent avec la [réécriture différée d
 - Les défis ont mis fin à chaque tentative. Aucune intervention sur un défi ni qualification par modèle n’a fait partie de la mesure. Le corpus comprend trois requêtes sur un seul réseau et une seule série en direct.
 
 
+Les [mesures sur les cinq pages en direct](OBSCURA_DIRECT_UNIVERSROBOT.md) complètent ces premières lectures avec les scripts, les images, les frames et les pics mémoire.
+
 ## Comparaison des services de recherche et de la mémoire — 12 décembre 2026
 
 ### Quel service retrouve la fiche fabricant ?
