@@ -92,6 +92,12 @@ class DownloadImage(Strict):
         return value
 
 
+class PublicRead(Strict):
+    """Read an anonymous public page and return a structured artifact."""
+
+    url: str = Field(min_length=1, max_length=4096)
+
+
 class Navigate(Strict):
     url: str = Field(min_length=1, max_length=4096)
     wait_until: Literal["domcontentloaded", "load", "networkidle"] = "domcontentloaded"

@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     secure_cookies: bool = False
     development: bool = False
     browser_channel: Literal["chromium", "chrome"] = "chromium"
+    obscura_executable: Path | None = None
     session_absolute_hours: int = 12
     session_idle_minutes: int = 30
     max_payload_bytes: int = 65536

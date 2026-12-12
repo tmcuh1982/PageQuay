@@ -19,12 +19,14 @@ from .models import (
     JobResponse,
     KeyInfo,
     Navigate,
+    PublicRead,
     Search,
     SearchAccepted,
     StructuredSnapshot,
 )
 from .navigation import exact_error, require_https
 from .network_diagnostics import resolve_navigation
+from .public_read import read_public_page
 from .storage import uid
 
 router = APIRouter(prefix="/v1")
@@ -62,6 +64,37 @@ def validate_navigation(body):
         raise exact_error(body.url)
     if body.expected_url is not None or not body.allow_redirects:
         require_https(body.url)
+
+
+@router.post(
+    "/projects/{slug}/read",
+    status_code=202,
+    response_model=SearchAccepted,
+    responses=ACQUISITION_ERRORS,
+)
+async def public_read(
+    slug: str,
+    body: PublicRead,
+    request: Request,
+    idempotency_key: Annotated[
+        str | None, Header(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
+    ] = None,
+):
+    """Read a public HTTPS page using Obscura first, with one Chromium media fallback."""
+    rt, project, key = access(request, slug, "content:read")
+    rt.auth.authorize(key, project, "browser:interact")
+    require_https(body.url)
+    await resolve_navigation(rt.browser.network_factory(rt.db.policy(project)), body.url)
+    return rt.jobs.submit(
+        project,
+        key["id"],
+        "public_read",
+        "content:read",
+        lambda job: read_public_page(rt.browser, project, body.url, job),
+        idempotency_key=idempotency_key,
+        payload={"operation": "public_read", "url": body.url},
+        request_id=getattr(request.state, "request_id", None),
+    )
 
 
 @router.post(

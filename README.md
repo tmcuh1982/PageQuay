@@ -135,6 +135,7 @@ Toutes les routes de cette table utilisent `Authorization: Bearer <clé>` et con
 | --- | --- | --- |
 | GET `/key-info` | Clé du projet, aucun scope supplémentaire | Droits, expiration et quota effectif de la clé appelante |
 | POST `/search` | `search:read` | 202, job de recherche |
+| POST `/read` | `content:read` + `browser:interact` | 202, lecture publique avec Obscura puis Chromium si nécessaire. [Contrat et essai UniversRobot](docs/LECTURE_PUBLIQUE_UNIVERSROBOT.md) |
 | POST `/download_image` | `content:read` + `browser:interact` | 202, acquisition de l’image originale |
 | POST `/tabs` | `browser:interact` | 202, job d'ouverture/navigation |
 | GET `/tabs`, GET `/tabs/{id}` | `browser:read` | Liste / état |

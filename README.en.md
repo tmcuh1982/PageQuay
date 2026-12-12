@@ -123,6 +123,7 @@ All paths below are relative to `/v1/projects/{slug}` and require `Authorization
 | --- | --- | --- |
 | GET /key-info | Project key | Own permissions, expiry and effective quota |
 | POST /search | search:read | 202 search job |
+| POST /read | content:read + browser:interact | 202 public page read with Obscura and a Chromium media fallback. [Contract and UniversRobot results (French)](docs/LECTURE_PUBLIQUE_UNIVERSROBOT.md) |
 | POST /download_image | content:read + browser:interact | 202 original image acquisition job |
 | POST /tabs | browser:interact | 202 open/navigation job |
 | GET /tabs, /tabs/{id} | browser:read | List/state |

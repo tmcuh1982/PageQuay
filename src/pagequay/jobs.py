@@ -50,7 +50,7 @@ class Job:
             raise PQError("FORBIDDEN", "Project disabled", 403)
         if self.key_id:
             self.manager.auth.authorize({"id": self.key_id}, project, self.scope)
-            if self.kind == "download_image":
+            if self.kind in {"download_image", "public_read"}:
                 self.manager.auth.authorize({"id": self.key_id}, project, "browser:interact")
 
     def set_tab(self, tab_id):

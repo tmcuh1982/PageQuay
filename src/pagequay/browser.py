@@ -2,7 +2,7 @@ import asyncio
 import hashlib
 import json
 import time
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
 from html import escape
@@ -122,23 +122,16 @@ class BrowserManager:
         self.db, self.settings, self.events, self.artifacts = db, settings, events, artifacts
         self.network_factory = network_factory
         self.states = {}
+        self.public_readers = {}
         self.lifecycle = asyncio.Lock()
         self.playwright = None
         self.busy = lambda project_id: False
         self.audit_tasks = set()
         self.guard_tasks = set()
 
-    async def start(self, project):
-        async with self.lifecycle:
-            return await self._start(project)
-
-    async def _start(self, project):
-        if not project["active"]:
-            raise PQError("FORBIDDEN", "Project is disabled", 403)
-        if project["id"] in self.states:
-            return self.states[project["id"]]
+    def check_browser_capacity(self):
         global_policy = self.db.policy()
-        if len(self.states) >= global_policy.max_concurrent_browsers:
+        if len(self.states) + len(self.public_readers) >= global_policy.max_concurrent_browsers:
             raise PQError(
                 "RATE_LIMITED",
                 "Concurrent browser limit reached",
@@ -150,6 +143,29 @@ class BrowserManager:
                     "retry_at": None,
                 },
             )
+
+    @asynccontextmanager
+    async def public_reader_slot(self, project, proxy):
+        async with self.lifecycle:
+            if not self.db.policy(project).browser_start_on_demand:
+                raise PQError("CONFLICT", "Browser startup on demand is disabled", 409)
+            self.check_browser_capacity()
+            self.public_readers[proxy] = project
+        try:
+            yield
+        finally:
+            self.public_readers.pop(proxy)
+
+    async def start(self, project):
+        async with self.lifecycle:
+            return await self._start(project)
+
+    async def _start(self, project):
+        if not project["active"]:
+            raise PQError("FORBIDDEN", "Project is disabled", 403)
+        if project["id"] in self.states:
+            return self.states[project["id"]]
+        self.check_browser_capacity()
         lock = ProfileLock(self.db.root, project["id"])
         lock.acquire()
         policy = self.db.policy(project)
@@ -433,6 +449,8 @@ class BrowserManager:
                 }
 
     def update_network_policies(self):
+        for proxy, project in self.public_readers.items():
+            proxy.policy.policy = self.db.policy(project)
         for state in self.states.values():
             state.proxy.policy.policy = self.db.policy(state.project)
 
