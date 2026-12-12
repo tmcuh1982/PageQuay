@@ -41,3 +41,48 @@ Le changement de chemin Unitree est cohérent avec la [réécriture différée d
 - Obscura a utilisé un processus de lecture par URL dans un bac à sable macOS, avec le proxy de sortie PageQuay. Pour la recherche, utiliser l’URL produite par l’adaptateur PageQuay, évaluer le DOM après 2 secondes et arrêter la lecture à la détection du formulaire de vérification. Pour les fiches, utiliser l’option --obey-robots, comparer location.href à l’URL exacte et relever le texte du document principal. Ce parcours CLI ne qualifie pas les garanties d’une intégration complète à l’API.
 - Le [rejeu local](../scripts/replay_obscura_search.py) accepte en arguments les exports UniversRobot au format JSON. Dans un environnement PageQuay installé, exécuter `python scripts/replay_obscura_search.py UNITREE.json OTTANO.json` pour Chromium. Ajouter `--cdp http://127.0.0.1:PORT` pour un processus Obscura de test dédié. La sonde reconstruit le document en mémoire puis ferme le navigateur de test.
 - Les défis ont mis fin à chaque tentative. Aucune intervention sur un défi ni qualification par modèle n’a fait partie de la mesure. Le corpus comprend trois requêtes sur un seul réseau et une seule série en direct.
+
+
+## Comparaison des services de recherche et de la mémoire — 12 décembre 2026
+
+### Quel service retrouve la fiche fabricant ?
+
+Les trois requêtes exactes du premier tableau ont été conservées. Le critère de succès est la présence de l’URL exacte de la fiche dans les dix premières entrées rendues. Une page d’accueil, une boutique, une autre langue, un PDF ou une autre page du même fabricant ne vaut pas la fiche attendue. Les URL de référence sont [Naïo Oz](https://www.naio-technologies.com/oz/), [Unitree G1](https://www.unitree.com/g1/) et [Carbonix Ottano](https://carbonix.com.au/ottano/).
+
+| Service et mode d’accès | Naïo Oz | Unitree G1 | Carbonix Ottano | Fiches exactes obtenues |
+| --- | --- | --- | --- | ---: |
+| DuckDuckGo HTML, PageQuay | Vérification humaine | Vérification humaine | Vérification humaine | 0/3 |
+| Google HTML, PageQuay | Vérification humaine | Vérification humaine | Vérification humaine | 0/3 |
+| Brave Search HTML, PageQuay | HTTP 429 | HTTP 429 | HTTP 429 | 0/3 |
+| Bing, flux RSS | 10 entrées, fiche absente | 10 entrées, fiche absente | 0 entrée | 0/3 |
+| Recherche web intégrée de cette session | Rang 1 | Rang 2 | Absente des 10 premières | 2/3 |
+
+Pour Unitree, un article d’actualité précède la fiche dans la sortie intégrée. Le rang indiqué compte toutes les entrées dans l’ordre rendu. Pour Ottano, la première URL Carbonix dans cette sortie mène au dossier de presse, au rang 4. Une requête complémentaire, `site:carbonix.com.au Ottano`, place la fiche exacte au rang 1. C’est une deuxième étape possible lorsque le domaine officiel est déjà identifié.
+
+Google et Brave ont chacun reçu une requête par sujet via l’adaptateur existant, sur une instance locale jetable, avec Chromium sans interface, limite 10 et locales fr-FR / en-US / fr-FR. Les détections Google ont mis fin à la tentative après la fenêtre humaine de 4 secondes. Brave a renvoyé un 429 amont. Pour DuckDuckGo, les mesures proviennent de la série précédente le même matin (limites 10, 3 et 10), bloquée avant tout résultat. Dans ces neuf tentatives PageQuay, le classement du moteur est inconnu.
+
+Bing a été interrogé séparément, via le proxy public de PageQuay, sur `https://www.bing.com/search` avec les paramètres `q`, `format=rss` et `mkt`. Les trois flux ont renvoyé HTTP 200 et leur titre reprenait la requête. Les deux listes non vides contenaient surtout des pages relatives aux casinos pour Oz et aux forums financiers ou aux exercices pour Unitree. La conclusion porte sur le flux RSS observé. La page de recherche Bing et les API commerciales des fournisseurs restent à qualifier. Le contrôle par la recherche web intégrée mesure le service disponible dans cette session. Son raccordement à UniversRobot et son coût restent à évaluer.
+
+### Combien de mémoire pour lire les mêmes données ?
+
+Cinq paires sur le même Mac, dans un ordre de lancement alterné. Chaque série démarre un processus navigateur neuf, se connecte par CDP et réutilise le même onglet pour quatre documents. Les valeurs sont les médianes de cinq pics échantillonnés par phase, en Mio. L’empreinte physique est la somme simultanée du compteur macOS `ri_phys_footprint` des processus du navigateur et de leurs descendants. La RSS agrégée est fournie séparément car elle peut compter plusieurs fois des pages partagées.
+
+| Document, dans l’ordre de lecture | Empreinte Chromium | Empreinte Obscura | RSS Chromium | RSS Obscura |
+| --- | ---: | ---: | ---: | ---: |
+| Onglet vide, après connexion | 624,3 | 14,7 | 1 270,8 | 31,7 |
+| Liste Unitree, 3 résultats | 630,1 | 15,6 | 1 279,6 | 35,3 |
+| Liste Carbonix, 10 résultats | 648,1 | 16,7 | 1 390,5 | 36,8 |
+| Texte de la fiche Unitree archivée | 658,3 | 21,0 | 1 400,9 | 41,4 |
+
+Sur les dix résultats Carbonix, l’empreinte d’Obscura représente environ 2,6 % de celle de Chromium. Une grande partie de l’écart existe dès l’onglet vide. Sur ce parcours, l’échantillonnage observe un processus Obscura et jusqu’à dix processus Chromium. Le coût du client Python et du pilote Playwright est exclu des deux côtés.
+
+Les deux listes sont reconstruites depuis les exports réels, avec vérification des titres, URL, extraits et ordre. La dernière phase reconstruit uniquement le texte de la copie Unitree en paragraphes HTML, sans ses scripts, images ni feuilles de style. Le banc relève la mémoire pendant la lecture et 0,8 s après, avec 75 ms entre échantillons en plus de la durée du relevé. Ces valeurs mesurent une lecture locale légère sur macOS Apple Silicon. Le coût d’un site dynamique en direct, d’onglets concurrents ou du service complet peut être différent.
+
+Le [script de mesure](../scripts/benchmark_browser_memory.py) utilise le même préparateur de document que le rejeu. Depuis un environnement PageQuay installé sur macOS, avec les deux exports et la copie HTML de la fiche :
+
+```sh
+python scripts/benchmark_browser_memory.py --obscura /chemin/vers/obscura \
+  --product unitree-g1.html search-smoke-result.json ottano-pagequay-search.json
+```
+
+[Mesures des dix exécutions](OBSCURA_MEMOIRE_MESURES.jsonl)

@@ -14,6 +14,25 @@ from pagequay.page_reader import read_page
 from pagequay.search import ADAPTERS
 
 
+def search_document(payload):
+    rows = payload.get("result", payload)["results"]
+    if not rows:
+        raise ValueError("This positive control requires at least one result")
+    expected = []
+    fragments = []
+    for item in rows:
+        url = item.get("exact_url") or item["url"]
+        snippet = item.get("snippet") or item.get("description") or ""
+        expected.append((item["title"], url, snippet))
+        href = "https://duckduckgo.com/l/?uddg=" + quote(url, safe="")
+        fragments.append(
+            f'<div class="result"><a class="result__a" href="{html.escape(href)}">'
+            f'{html.escape(item["title"])}</a><p class="result__snippet">'
+            f"{html.escape(snippet)}</p></div>"
+        )
+    return "<html><body>" + "".join(fragments) + "</body></html>", expected
+
+
 async def replay(args):
     async with async_playwright() as pw:
         await register_frame_selector(pw)
@@ -26,24 +45,10 @@ async def replay(args):
                 payload = json.loads(
                     await asyncio.to_thread(Path(path).read_text, encoding="utf-8")
                 )
-                rows = payload.get("result", payload)["results"]
-                if not rows:
-                    raise ValueError("This positive control requires at least one result")
-                expected = []
-                fragments = []
-                for item in rows:
-                    url = item.get("exact_url") or item["url"]
-                    snippet = item.get("snippet") or item.get("description") or ""
-                    expected.append((item["title"], url, snippet))
-                    href = "https://duckduckgo.com/l/?uddg=" + quote(url, safe="")
-                    fragments.append(
-                        f'<div class="result"><a class="result__a" href="{html.escape(href)}">'
-                        f'{html.escape(item["title"])}</a><p class="result__snippet">'
-                        f"{html.escape(snippet)}</p></div>"
-                    )
+                document, expected = search_document(payload)
                 page = await browser.new_page()
                 try:
-                    await page.set_content("<html><body>" + "".join(fragments) + "</body></html>")
+                    await page.set_content(document)
                     rendered = await read_page(page, "html")
                     parsed = ADAPTERS["duckduckgo"].parse(rendered, len(expected))
                     actual = [(r["title"], r["exact_url"], r["snippet"]) for r in parsed]
