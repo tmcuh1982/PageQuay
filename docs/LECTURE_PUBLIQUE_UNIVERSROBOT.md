@@ -1,6 +1,6 @@
 # Lire les pages trouvées par la recherche
 
-Sur la branche `test/obscura-chromium`, le client peut soumettre une URL issue de `POST /search` à `POST /v1/projects/{slug}/read`. Le moteur de recherche fournit le classement des liens. PageQuay ouvre ensuite la page choisie dans une session anonyme éphémère. Le parcours des onglets persistants conserve son API pour les sessions interactives.
+Depuis PageQuay 1.2.6, le client peut soumettre une URL issue de `POST /search` à `POST /v1/projects/{slug}/read`. Le moteur de recherche fournit le classement des liens. PageQuay ouvre ensuite la page choisie dans une session anonyme éphémère. Le parcours des onglets persistants conserve son API pour les sessions interactives.
 
 ## Appel
 
