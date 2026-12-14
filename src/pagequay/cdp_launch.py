@@ -25,7 +25,13 @@ MAX_MESSAGE = 128 * 1024 * 1024
 
 def browser_executable(chromium, channel):
     if channel == "chrome":
-        return "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        relative = Path("Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+        system = Path("/") / relative
+        if not system.exists():
+            local = Path.home() / relative
+            if local.is_file():
+                return str(local)
+        return str(system)
     return chromium.executable_path
 
 

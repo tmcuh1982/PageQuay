@@ -17,6 +17,21 @@ from pagequay.cdp_launch import (
 )
 
 
+def test_chrome_prefers_system_then_user_installation(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    relative = "Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    system = Path("/") / relative
+    local = tmp_path / relative
+    installed = set()
+    monkeypatch.setattr(Path, "exists", lambda path: path in installed)
+    monkeypatch.setattr(Path, "is_file", lambda path: path in installed)
+    assert browser_executable(None, "chrome") == str(system)
+    installed.add(local)
+    assert browser_executable(None, "chrome") == str(local)
+    installed.add(system)
+    assert browser_executable(None, "chrome") == str(system)
+
+
 def test_transport_changes_only_debugging_arguments():
     original = [
         "--user-data-dir=/isolated",
