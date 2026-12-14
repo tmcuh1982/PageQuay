@@ -70,6 +70,8 @@ async def test_external_access_form_in_browser(tmp_path, monkeypatch):
             assert (await local.value).status == 200
             assert (await local.value).request.post_data_json == {
                 "api_port": local_port,
+                "admin_port": 8765,
+                "configured_admin_port": 8765,
                 "configured_port": 8766,
             }
             await page.get_by_text(f"Port {local_port} enregistré.", exact=False).wait_for()
