@@ -3,6 +3,7 @@ import json
 import socket
 import time
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from playwright.async_api import Error as PlaywrightError
@@ -447,6 +448,9 @@ async def test_capture_navigation_race_has_no_artifact(client, projects, monkeyp
         return "untrusted mixed capture"
 
     monkeypatch.setattr(rt.browser, "human_guard", human)
+    # This unit test injects a race during capture; readiness has its own
+    # real-browser coverage and is already satisfied in this scenario.
+    monkeypatch.setattr("pagequay.browser.wait_for_content_ready", AsyncMock(return_value=None))
 
     async def no_challenge(*args, **kwargs):
         return False

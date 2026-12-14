@@ -171,6 +171,7 @@ async def test_flapping_challenge_cannot_recapture_forever(monkeypatch):
     manager.settings = SimpleNamespace(max_content_bytes=1024)
     manager.human_guard = AsyncMock()
     job.set_tab = Mock()
+    monkeypatch.setattr("pagequay.browser.wait_for_content_ready", AsyncMock(return_value=None))
     job.request_id = None
     job.id = "job"
     reader = AsyncMock(return_value="discarded")

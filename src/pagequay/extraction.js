@@ -1,8 +1,14 @@
 /* Fixed, read-only snapshot. No caller-supplied code, clicks, scrolling or network calls. */
-({ include_dom, text_budget }) => {
+({ include_dom, text_budget, exact_page = false }) => {
   const reasons = new Set();
   const limits = { nodes: 16000, depth: 32, wrapper_credit: 8, physical_depth: 40, blocks: 400, links: 300, images: 100,
-    tables: 20, rows: 50, cells: 30, controls: 400, forms: 30, options: 300, json_ld: 10 };
+    tables: 20, rows: 50, header_rows: 10, cells: 30, controls: 400, forms: 30, options: 300, json_ld: 10 };
+  // Uniquement le document principal à URL contrôlée, sans sérialisation du DOM.
+  if (exact_page === true && !include_dom) {
+    limits.depth = 56;
+    limits.physical_depth = limits.depth + limits.wrapper_credit;
+    limits.images = 256;
+  }
   const maxUrlCharacters = 4096, maxFrameNameCharacters = 131072;
   let characters = 0, nodes = 0, visited = 0, shadowRoots = 0;
   const seen = new WeakSet();
@@ -30,7 +36,7 @@
   };
   const allowed = ['id', 'class', 'role', 'aria-label', 'aria-labelledby', 'aria-describedby',
     'aria-level', 'aria-expanded', 'aria-checked', 'aria-disabled', 'name', 'type',
-    'alt', 'title', 'for', 'form', 'method', 'colspan', 'rowspan'];
+    'alt', 'title', 'for', 'form', 'method', 'colspan', 'rowspan', 'scope'];
   const omitted = new Set(['script', 'style', 'noscript', 'template', 'head']);
   const attributes = (el) => {
     const result = {};
@@ -203,6 +209,13 @@
   };
   const tableOf = (node) => {
     const rows = [];
+    const headerRowIds = new Set();
+    let dataRows = 0, headerRows = 0;
+    walk(node, (group) => {
+      if (group.tag === 'thead') walk(group, (row) => {
+        if (row.tag === 'tr') headerRowIds.add(row.node_id);
+      });
+    }, (item) => item !== node && isTable(item));
     walk(node, (row) => {
       if (row.tag !== 'tr' && role(row) !== 'row') return;
       const cells = [];
@@ -214,7 +227,20 @@
           rowspan: Math.min(1000, Math.max(1, Number(cell.attributes?.rowspan) || 1))
         }, 'table_cells', limits.cells);
       }, (item) => item !== row && (isTable(item) || item.tag === 'tr' || role(item) === 'row'));
-      append(rows, cells, 'table_rows', limits.rows);
+      const header = headerRowIds.has(row.node_id) ||
+        (cells.length > 0 && cells.every(cell => {
+          const source = index.get(cell.node_id);
+          return (source.tag === 'th' && role(source) !== 'rowheader' &&
+            !['row', 'rowgroup'].includes(source.attributes.scope)) ||
+            role(source) === 'columnheader';
+        }));
+      if (header) {
+        if (headerRows++ < limits.header_rows) rows.push(cells);
+        else cut('table_header_rows');
+      } else {
+        if (dataRows++ < limits.rows) rows.push(cells);
+        else cut('table_rows');
+      }
     }, (item) => item !== node && isTable(item));
     let caption = '';
     walk(node, (item) => { if (item.tag === 'caption') caption = textOf(item); }, (item) => item !== node && isTable(item));

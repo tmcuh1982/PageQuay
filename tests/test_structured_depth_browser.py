@@ -148,15 +148,37 @@ async def test_other_neutral_envelopes_can_recover_an_image(page, tag):
 
 
 async def test_recovered_text_still_consumes_shared_text_budget(page):
-    await page.set_content(nested("div", 33, "x" * 2000))
+    await page.set_content(nested("div", 33, "x" * 3800))
     doc = await extract_structured(page, max_bytes=12_800)
     assert doc["partial"] and doc["truncation_reasons"] == ["text_budget"]
-    assert doc["stats"]["characters"] == 1600
+    assert doc["stats"]["characters"] == 3200
 
 
 async def test_recovered_children_still_consume_node_budget(page):
-    await page.set_content(nested("div", 32, "<span>Public</span>" * 5000))
+    await page.set_content(nested("div", 32, "<span>Public</span>" * 8100))
     doc = await extract_structured(page)
     assert doc["partial"] and "nodes" in doc["truncation_reasons"]
     assert "depth" not in doc["truncation_reasons"]
-    assert doc["stats"]["nodes_visited"] == 8000
+    assert doc["stats"]["nodes_visited"] == 16000
+
+
+@pytest.mark.parametrize("count,partial", [(55, False), (56, True)])
+async def test_exact_page_semantic_boundary(page, count, partial):
+    await page.set_content(nested("section", count, "Exact page text") + "<p>Sibling</p>")
+    doc = await extract_structured(page, exact_page=True)
+    assert doc["partial"] is partial
+    assert ("Exact page text" in json.dumps(doc["blocks"])) is not partial
+    assert doc["truncation_reasons"] == (["depth"] if partial else [])
+    assert "dom" not in doc
+    assert (await extract_structured(page, exact_page=True, include_dom=True))["partial"]
+
+
+@pytest.mark.parametrize("count,partial", [(101, False), (256, False), (257, True)])
+async def test_exact_page_image_boundary(page, count, partial):
+    await page.set_content('<img alt="picture">' * count + "<p hidden>Private</p>")
+    doc = await extract_structured(page, exact_page=True)
+    assert len(doc["images"]) == min(count, 256)
+    assert doc["partial"] is partial
+    assert doc["truncation_reasons"] == (["images"] if partial else [])
+    assert "Private" not in json.dumps(doc)
+    assert (await extract_structured(page))["partial"]

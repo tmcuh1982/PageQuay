@@ -50,7 +50,7 @@ async def test_export_identity_and_visible_frame_budgets(case):
                 33 if case == "inventory_limit" else 6
             )
             visible = '<iframe srcdoc="Visible child"></iframe>' * (
-                1 if case == "hidden_frames" else 6
+                1 if case == "hidden_frames" else 8
             )
             await page.set_content(
                 "<title>Frame fixture</title><main><p>Public description.</p></main>"
@@ -67,5 +67,5 @@ async def test_export_identity_and_visible_frame_budgets(case):
                 assert len(d["frames"]) == 31
             else:
                 assert d["frame_limit_reached"] and d["partial"]
-                assert sum(f["status"] == "extracted" for f in d["frames"]) == 3
+                assert sum(f["status"] == "extracted" for f in d["frames"]) == 7
         await browser.close()

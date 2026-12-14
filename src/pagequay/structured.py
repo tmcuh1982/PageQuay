@@ -29,7 +29,13 @@ logger.info(
 
 
 async def extract_structured(
-    page, *, include_dom=False, max_bytes=2_000_000, check=lambda: None, correlation=None
+    page,
+    *,
+    include_dom=False,
+    max_bytes=2_000_000,
+    check=lambda: None,
+    correlation=None,
+    exact_page=False,
 ):
     frames = [page.main_frame, *(frame for frame in page.frames if frame != page.main_frame)]
     frame_ids = {frame: f"f{index}" for index, frame in enumerate(frames)}
@@ -111,6 +117,11 @@ async def extract_structured(
                         "return JSON.stringify({too_large: true}); return output; }",
                         {
                             "include_dom": include_dom,
+                            **(
+                                {"exact_page": True}
+                                if exact_page and not include_dom and frame == page.main_frame
+                                else {}
+                            ),
                             "text_budget": min(1_000_000, max_bytes // 4),
                             "max_bytes": max_bytes,
                         },

@@ -16,6 +16,7 @@ from playwright.async_api import async_playwright
 from .audit import TabAudit
 from .bounds import short_url
 from .cdp_launch import browser_executable, launch_executable
+from .content_readiness import LoadingActivity, wait_for_content_ready
 from .cookies import validate_cookies
 from .errors import PQError
 from .frame_context import register_frame_selector
@@ -59,6 +60,7 @@ class Tab:
     response_handler: object = None
     suspended: bool = False
     lifecycle_session: object = None
+    loading_activity: object = None
 
 
 @dataclass
@@ -331,6 +333,7 @@ class BrowserManager:
             asyncio.create_task(page.close())
             return
         tab = Tab(uid(), page)
+        tab.loading_activity = LoadingActivity(page)
         tab.evidence = NavigationEvidence(page)
         tab.audit = TabAudit(self.db, state.project, tab, self.audit_tasks)
         state.tabs[tab.id] = tab
@@ -1072,6 +1075,7 @@ class BrowserManager:
                 tab, expected_url, job, f"export.{format}.before_capture"
             ) as diagnostic:
                 deadline = time.monotonic() + self.db.policy(project).navigation_timeout_seconds
+                readiness_started = False
                 capture_restarts = 0
                 challenge_restarts = 0
                 while True:
@@ -1084,8 +1088,30 @@ class BrowserManager:
                         )
                     diagnostic.update(stage=f"export.{format}.wait", artifact_id=None)
                     await self.human_guard(project, tab, job, deadline=deadline)
+                    if not readiness_started:
+                        # A resolved challenge may have consumed its automatic
+                        # wait budget. Give content observation one bounded phase,
+                        # shared by all capture retries, never a fresh human budget.
+                        readiness_started = True
+                        deadline = (
+                            time.monotonic() + self.db.policy(project).navigation_timeout_seconds
+                        )
                     diagnostic["stage"] = f"export.{format}.before_capture"
                     self.check_scope(tab, expected_url)
+
+                    async def readiness_check(deadline=deadline):
+                        job.check_authorization()
+                        self.check_scope(tab, expected_url)
+                        await self.human_guard(project, tab, job, deadline=deadline)
+                        self.check_scope(tab, expected_url)
+
+                    readiness = await wait_for_content_ready(
+                        tab.page,
+                        expected_url,
+                        deadline=deadline,
+                        check=readiness_check,
+                        activity=tab.loading_activity,
+                    )
                     checkpoint = tab.evidence.checkpoint(expected_url)
                     if tab.respect_robots and tab.page.url != tab.robots_url:
                         tab.robots = await self.check_robots(project, tab.page.url, job)
@@ -1098,6 +1124,7 @@ class BrowserManager:
                             snapshot = await extract_structured(
                                 tab.page,
                                 include_dom=include_dom,
+                                exact_page=bool(expected_url and expected_url == tab.page.url),
                                 max_bytes=self.settings.max_content_bytes,
                                 check=lambda checkpoint=checkpoint: (
                                     job.check_authorization(),
@@ -1128,6 +1155,10 @@ class BrowserManager:
                                 captured_at=utc_now(),
                                 artifact_id=artifact_id,
                             )
+                            if readiness is not None:
+                                snapshot["readiness"] = readiness
+                                if readiness["observation_limited"]:
+                                    snapshot["partial"] = True
                             data, media = (
                                 json.dumps(snapshot, ensure_ascii=False, allow_nan=False),
                                 "application/json",
@@ -1182,6 +1213,7 @@ class BrowserManager:
                             continue
                         raise
                     return {
+                        **({"readiness": readiness} if readiness is not None else {}),
                         **({"html_derivation": html_derivation} if format == "html" else {}),
                         **self.artifacts.put(
                             project, data.encode(), media, artifact_id=artifact_id
