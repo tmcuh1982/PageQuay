@@ -290,6 +290,10 @@ Ajouter `--format structured` à la commande Air pour récupérer `macbook-air-g
 
 Structure : `src/pagequay/` contient `api`, `admin`, `auth`, `browser`, `profiles`, `search`, `retention`, `jobs`, `storage`, `settings`, `events`, `artifacts`, templates et assets. `src/pagequay/migrations/` contient les migrations SQL empaquetées ; `tests/` contient la recette reproductible. SQLite standard, sans ORM/Alembic : choix explicite dans `decisions.md`.
 
+## Migration vers un nouveau Mac
+
+Le [guide Mac mini → Mac Studio](docs/MIGRATION_MACOS.md) décrit la préparation du kit issu du runtime installé, le précontrôle du Studio, l’export à froid, la restauration et le changement de connexion d’UniversRobot.
+
 ## Exploitation
 
 Voir [macOS, LaunchAgent, Tailscale et sauvegardes](docs/OPERATIONS.md) et [la politique de sécurité](SECURITY.md). Les profils contiennent des secrets locaux ; ils ne sont pas chiffrés par l'application. Aucun réglage d'énergie, service launchd, ouverture de port, tunnel ou accès public n'est installé automatiquement.

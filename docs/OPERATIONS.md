@@ -84,6 +84,9 @@ Un port utilisé par un autre service, une route partagée avec d’autres chemi
 
 ## Sauvegarde / restauration
 
+Pour changer de Mac, utiliser le [script de migration ARM64](MIGRATION_MACOS.md),
+qui restaure aussi la configuration et le LaunchAgent utilisateur.
+
 1. Drainer ou annuler les jobs. Arrêter PQ (Ctrl-C ou bootout) ; vérifier que ses fenêtres Chromium sont fermées.
 2. Copier **tout le dossier de données** vers un emplacement privé, incluant SQLite, WAL/SHM éventuels, profils et artefacts. Sous macOS, `ditto` conserve les permissions. La configuration `.env` est à conserver séparément dans un emplacement privé.
 3. Protéger la copie comme un secret, jamais dans le dépôt ni une archive publique. Ne pas copier un profil pendant que Chrome l'utilise.
@@ -129,3 +132,5 @@ Les titres de page sont limités à 512 caractères (`title_truncated`), le chal
 ### Port de la console administrateur
 
 Dans **Paramètres → Accès local**, régler **Port administrateur** et **Port API local**, puis enregistrer et redémarrer le service. Les deux ports doivent être distincts et disponibles. Le port administrateur sert à `/admin/` et au login ; le port API sert aux clients Bearer. Les origines locales autorisées sont adaptées au nouveau port administrateur au démarrage. Les réglages persistants de `local-api.json` prennent priorité sur `PQ_PORT` et `PQ_API_PORT`. Exemple pour cette installation : console `http://127.0.0.1:8767/admin/`, API `http://127.0.0.1:8787`. Mettre à jour les clients et, si utilisé, la destination de Tailscale Serve.
+
+À chaque changement de port ou de route Tailscale Serve, vérifier la connexion, puis mettre à jour votre registre privé avec l’hôte, les ports, l’URL d’accès et le résultat du test.
