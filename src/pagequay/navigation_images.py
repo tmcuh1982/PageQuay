@@ -28,8 +28,12 @@ def targets(header, body):
 
 T8_PAGE = "https://www.keenon.com/spa/product/T8"
 T8_FILES = {
-    "https://storage.keenon.cn/uploads/20260722/a26e84c58078c4dcd193e527492f6081.jpg": "bdd0ef24a68aa01d990fb2895cc8c7a52931bf5bd75022f1fa3f3367e338e035",
-    "https://storage.keenon.cn/uploads/20260416/65498a39f57bb67ad72cc24f501581f8.webp": "f06e130bb828fdadd6c0f23706bd82c72fc5c055f83a411a48f2632c89fa3f88",
+    "https://storage.keenon.cn/uploads/20260722/a26e84c58078c4dcd193e527492f6081.jpg": (
+        "bdd0ef24a68aa01d990fb2895cc8c7a52931bf5bd75022f1fa3f3367e338e035"
+    ),
+    "https://storage.keenon.cn/uploads/20260416/65498a39f57bb67ad72cc24f501581f8.webp": (
+        "f06e130bb828fdadd6c0f23706bd82c72fc5c055f83a411a48f2632c89fa3f88"
+    ),
 }
 
 

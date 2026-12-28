@@ -129,9 +129,12 @@ async def image_site(tmp_path, monkeypatch):
                 return
             if self.path == "/attachment":
                 self.send_header("Content-Disposition", 'attachment; filename="image.png"')
-            if self.path not in {"/no-length", "/oversize", "/slow", "/compressed-stream"} and not self.path.startswith(
-                "/gif-no-length-"
-            ):
+            if self.path not in {
+                "/no-length",
+                "/oversize",
+                "/slow",
+                "/compressed-stream",
+            } and not self.path.startswith("/gif-no-length-"):
                 self.send_header(
                     "Content-Length",
                     str(

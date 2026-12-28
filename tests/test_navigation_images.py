@@ -64,7 +64,7 @@ async def test_passive():
 
 
 def test_passive_scope():
-    from pagequay.navigation_images import T8_PAGE, T8_FILES, passive_key
+    from pagequay.navigation_images import T8_FILES, T8_PAGE, passive_key
 
     for path in T8_FILES:
         url = path + "?sign=" + "a" * 32 + "&t=0123abcd"
