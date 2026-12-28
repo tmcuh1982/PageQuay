@@ -296,8 +296,17 @@ async def new_tab(
     idempotency_key: Annotated[
         str | None, Header(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
     ] = None,
+    image_digests: Annotated[
+        str | None, Header(alias="X-PageQuay-Image-Digests", max_length=2079)
+    ] = None,
 ):
     rt, project, key = access(request, slug, "browser:interact")
+    from .navigation_images import targets
+
+    wanted = targets(image_digests, body)
+    options = {"images": wanted} if wanted else {}
+    if wanted:
+        rt.auth.authorize(key, project, "content:read")
     validate_navigation(body)
     await resolve_navigation(rt.browser.network_factory(rt.db.policy(project)), body.url)
     return rt.jobs.submit(
@@ -305,9 +314,9 @@ async def new_tab(
         key["id"],
         "navigate",
         "browser:interact",
-        lambda job: rt.browser.navigate(project, body, job),
+        lambda job: rt.browser.navigate(project, body, job, **options),
         idempotency_key=idempotency_key,
-        payload={"operation": "new_tab", **body.model_dump()},
+        payload={"operation": "new_tab", **body.model_dump(), **options},
         tab_id=uid(),
         request_id=getattr(request.state, "request_id", None),
     )

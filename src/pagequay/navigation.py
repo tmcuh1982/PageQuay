@@ -345,6 +345,9 @@ async def redirect_guard(
             session.on("Page.frameNavigated", evidence.cdp_frame_navigated)
             session.on("Page.navigatedWithinDocument", evidence.cdp_same_document)
             await session.send("Page.enable")
+            collector = getattr(contract, "navigation_images", None)
+            if collector:
+                await collector.attach(session)
         await session.send(
             "Fetch.enable", {"patterns": [{"urlPattern": "*", "requestStage": "Response"}]}
         )

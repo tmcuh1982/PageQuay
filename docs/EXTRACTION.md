@@ -116,3 +116,7 @@ Les sondes sont bornées à 16 000 nœuds et 1 000 000 caractères par document,
 La stabilité est une heuristique observée, pas une preuve que tout contenu futur est chargé (`completion_guaranteed=false`). Les temporisations futures, médias différés, Shadow DOM fermé et contenus déclenchés par défilement/clic peuvent rester absents. Pas de défilement ni de pagination automatiques.
 
 Les en-têtes (`thead`, lignes composées de `th` hors `rowheader` et `scope=row/rowgroup`, ou de `columnheader`) ne consomment plus les 50 lignes de données. Ils ont leur propre plafond de 10 lignes (`table_header_rows` en cas de dépassement). Les autres limites, dont `visuals`, restent signalées indépendamment.
+
+### Images de navigation facultatives
+
+Sur POST /tabs, transmettre X-PageQuay-Image-Digests avec au plus 32 SHA-256 hexadécimaux minuscules d’URL exactes séparés par des virgules. Utiliser expected_url identique à url en HTTPS et allow_redirects=false. Les deux droits browser:interact et content:read sont nécessaires. La même clé peut obtenir au premier export HTML les images déjà chargées par le document principal, sans requête additionnelle. Le reçu navigation_images (pagequay-navigation-images/1) associe navigation_id, tab_id et html_sha256 à images. Chaque original comporte asset_sha256 (URL), sha256 (octets), les identifiants réseau et d’artefact, la taille et l’expiration. Aucun lien signé dans ce reçu. Formats JPEG, PNG et WebP, limite de 5 Mo par image et 12 Mo cumulés. Une absence de résultat ne prouve pas une absence d’image.

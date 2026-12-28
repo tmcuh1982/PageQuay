@@ -42,7 +42,14 @@ def metadata(request, url, status, headers):
             415,
             details={"cause": "unsupported_mime", "observed_mime": mime[:100]},
         )
-    if headers.get("content-encoding", "identity").lower() != "identity":
+    encoding = headers.get("content-encoding", "identity").strip().lower()
+    compressed = encoding != "identity"
+    if compressed and (
+        mime != "image/png"
+        or encoding not in {"gzip", "br", "zstd", "deflate"}
+        or not headers.get("content-length", "0").isascii()
+        or not headers.get("content-length", "0").isdigit()
+    ):
         raise PQError(
             "IMAGE_ENCODING_UNSUPPORTED",
             "Encoded representation refused",
@@ -57,7 +64,9 @@ def metadata(request, url, status, headers):
         raise PQError("IMAGE_INCOMPLETE", "Invalid Content-Length", 422) from exc
     if length is not None and length > request.max_bytes:
         raise PQError("IMAGE_TOO_LARGE", "Image exceeds max_bytes", 413)
-    return mime, length
+    # Chromium validates framing. Content-Length bounds the coded bytes only.
+    # The BYOB loop enforces max_bytes independently on the decoded stream.
+    return mime, None if compressed else length
 
 
 async def read_image(tab, collector):
@@ -94,6 +103,26 @@ async def read_image(tab, collector):
     collector.revision = tab.evidence.frame_revision
     collector.verify_scope()
     collector.streaming = True
+    transferred = []
+
+    fetch_ids = set()
+
+    def received(event):
+        if (
+            event.get("type") == "Fetch"
+            and event.get("frameId") == collector.frame_id
+            and event["response"]["url"] == collector.request.expected_url
+            and event["response"]["status"] == 200
+        ):
+            fetch_ids.add(event["requestId"])
+
+    def finished(event):
+        if event.get("requestId") in fetch_ids:
+            transferred.append(event.get("encodedDataLength"))
+
+    await session.send("Network.enable")
+    session.on("Network.responseReceived", received)
+    session.on("Network.loadingFinished", finished)
     collector.stage = "acquisition"
     world = await session.send(
         "Page.createIsolatedWorld",
@@ -155,6 +184,16 @@ async def read_image(tab, collector):
             data.extend(chunk)
             if block["eof"]:
                 break
+        if (
+            "content-length" not in info["headers"]
+            and info["headers"].get("content-encoding", "identity").strip().lower() != "identity"
+        ):
+            # CDP includes response headers, so this is a conservative cap.
+            coded = transferred[0] if len(transferred) == 1 else None
+            if type(coded) is not int or coded <= 0:
+                raise PQError("IMAGE_INCOMPLETE", "Missing encoded size", 422)
+            if coded > collector.request.max_bytes:
+                raise PQError("IMAGE_TOO_LARGE", "Encoded body exceeds max_bytes", 413)
         if length is not None and length != len(data):
             raise PQError("IMAGE_INCOMPLETE", "Content-Length differs from received bytes", 422)
         collector.authorize()
@@ -164,4 +203,7 @@ async def read_image(tab, collector):
         if collector.stream_error:
             raise collector.stream_error from exc
         raise
+    finally:
+        session.remove_listener("Network.responseReceived", received)
+        session.remove_listener("Network.loadingFinished", finished)
     # The caller closes the owned tab, cancelling the reader on every exit path.

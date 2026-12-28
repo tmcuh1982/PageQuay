@@ -107,6 +107,13 @@ async def image_site(tmp_path, monkeypatch):
                 body = data[:20]
             self.send_response(503 if self.path == "/503" else 200)
             self.send_header("Content-Type", mime)
+            if self.path in {"/compressed", "/compressed-stream", "/compressed-large"}:
+                import gzip
+
+                if self.path == "/compressed-large":
+                    body += bytes(5_000_001)
+                body = gzip.compress(body)
+                self.send_header("Content-Encoding", "gzip")
             if self.path == "/gif-encoded":
                 self.send_header("Content-Encoding", "gzip")
             if self.path == "/gif-partial":
@@ -122,7 +129,7 @@ async def image_site(tmp_path, monkeypatch):
                 return
             if self.path == "/attachment":
                 self.send_header("Content-Disposition", 'attachment; filename="image.png"')
-            if self.path not in {"/no-length", "/oversize", "/slow"} and not self.path.startswith(
+            if self.path not in {"/no-length", "/oversize", "/slow", "/compressed-stream"} and not self.path.startswith(
                 "/gif-no-length-"
             ):
                 self.send_header(
@@ -230,6 +237,8 @@ async def finish(site, accepted):
     [
         "/image",
         "/no-length",
+        "/compressed",
+        "/compressed-stream",
         "/redirect",
         "/automatic",
         "/attachment",
@@ -291,6 +300,7 @@ async def test_browser_binary(image_site, path):
         ("/second-redirect", {}, "scope_changed"),
         ("/second-private", {}, "NAVIGATION_BLOCKED"),
         ("/second-html", {}, "IMAGE_HTML_RESPONSE"),
+        ("/compressed-large", {}, "IMAGE_TOO_LARGE"),
         ("/second-oversize", {}, "IMAGE_TOO_LARGE"),
         ("/second-truncated", {}, "IMAGE_INCOMPLETE"),
     ],

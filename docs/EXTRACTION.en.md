@@ -95,3 +95,7 @@ Probes are bounded to 16000 nodes and 1000000 characters per document, eight vis
 Stability is an observed heuristic, not proof that all future content is loaded (`completion_guaranteed=false`). Future timers, lazy media, closed shadow roots and content triggered by scrolling/clicking may still be absent. No automatic scrolling or pagination.
 
 Headers (`thead`, rows consisting of `th` cells other than `rowheader` and `scope=row/rowgroup`, or `columnheader` cells) no longer consume the 50 data rows. They have a separate limit of 10 rows (`table_header_rows` on overflow). Other limits, including `visuals`, remain independently reported.
+
+### Optional navigation images
+
+On POST /tabs, send X-PageQuay-Image-Digests with at most 32 comma-separated lowercase hexadecimal SHA-256 hashes of exact URLs. Set expected_url to the same HTTPS URL as url and allow_redirects=false. Both browser:interact and content:read are required. The same key can receive images already loaded by the main document on the first HTML export without extra requests. The navigation_images receipt (pagequay-navigation-images/1) binds navigation_id, tab_id and html_sha256 to images. Each original includes asset_sha256 (URL), sha256 (bytes), network and artifact IDs, size and expiry. This receipt contains no signed links. JPEG, PNG and WebP only, 5 MB per image and 12 MB total. A missing result does not imply a missing image.

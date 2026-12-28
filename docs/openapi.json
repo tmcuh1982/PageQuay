@@ -456,6 +456,23 @@
               ],
               "title": "Idempotency-Key"
             }
+          },
+          {
+            "name": "X-PageQuay-Image-Digests",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2079
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Pagequay-Image-Digests"
+            }
           }
         ],
         "requestBody": {

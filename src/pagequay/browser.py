@@ -99,6 +99,12 @@ async def challenge_state(page, *, evidence=None):
     )
     if any(marker in text for marker in markers) or sample["frame"]:
         return "human"
+    # DuckDuckGo attend encore un clic humain après la validation du défi.
+    # Ne jamais envoyer le formulaire, naviguer ou prolonger le délai ici.
+    if url.scheme == "https" and url.hostname == "duckduckgo.com" and url.path == "/anomaly.js":
+        html = await read_page(page, "html", max_bytes=200000)
+        if "anomaly-modal__success" in html and "success-form" in html:
+            return "human"
     if (
         (evidence is not None and evidence.cf_challenge)
         or "just a moment" in title
@@ -783,7 +789,7 @@ class BrowserManager:
                 continue
             return title
 
-    async def navigate(self, project, request, job, tab_id=None):
+    async def navigate(self, project, request, job, tab_id=None, *, images=()):
         network = self.network_factory(self.db.policy(project))
         if (
             not request.allow_redirects
@@ -819,6 +825,10 @@ class BrowserManager:
                 if request.respect_robots:
                     tab.robots = await self.check_robots(project, request.url, job)
                     tab.robots_url = request.url
+                if images:
+                    from .navigation_images import Images
+
+                    tab.navigation_images = Images(images, request.url)
                 await self._ensure_guard(project, tab)
                 tab.guard_errors.clear()
                 errors = tab.guard_errors
@@ -1212,7 +1222,12 @@ class BrowserManager:
                             await asyncio.sleep(0.25)
                             continue
                         raise
+                    extra = {}
+                    collector = getattr(tab, "navigation_images", None)
+                    if collector and format == "html":
+                        extra = await collector.export(self, project, tab, job, data)
                     return {
+                        **extra,
                         **({"readiness": readiness} if readiness is not None else {}),
                         **({"html_derivation": html_derivation} if format == "html" else {}),
                         **self.artifacts.put(
